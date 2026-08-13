@@ -1,0 +1,119 @@
+import requests
+from flask import Flask, render_template_string, request
+
+app = Flask(_name_)
+
+# HTML template with modern styling
+HTML_TEMPLATE = """
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mobile IP & Location Finder</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f4f6f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .card {
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            max-width: 400px;
+            width: 100%;
+        }
+        h2 {
+            margin-top: 0;
+            color: #1a73e8;
+            text-align: center;
+        }
+        .info-group {
+            margin: 15px 0;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 8px;
+        }
+        .info-group:last-child {
+            border-bottom: none;
+        }
+        .label {
+            font-size: 0.85rem;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .value {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #333;
+            margin-top: 4px;
+        }
+        .error {
+            color: #d93025;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>📱 Device IP & Location</h2>
+        
+        {% if error %}
+            <p class="error">{{ error }}</p>
+        {% else %}
+            <div class="info-group">
+                <div class="label">IP Address</div>
+                <div class="value">{{ data.ip }}</div>
+            </div>
+            <div class="info-group">
+                <div class="label">Location</div>
+                <div class="value">{{ data.city }}, {{ data.region }}, {{ data.country_name }}</div>
+            </div>
+            <div class="info-group">
+                <div class="label">Coordinates</div>
+                <div class="value">{{ data.latitude }}, {{ data.longitude }}</div>
+            </div>
+            <div class="info-group">
+                <div class="label">Carrier / ISP</div>
+                <div class="value">{{ data.org }}</div>
+            </div>
+        {% endif %}
+    </div>
+</body>
+</html>
+"""
+
+
+@app.route("/")
+def index():
+    # Fetch visitor's IP (handles proxies like Ngrok or Cloudflare)
+    user_ip = request.headers.get("X-Forwarded-For", request.remote_addr)
+
+    try:
+        # Query API for location data based on visitor IP
+        # If running locally (127.0.0.1), query without IP to get server/client public IP
+        url = (
+            f"https://ipapi.co/{user_ip}/json/"
+            if user_ip and user_ip != "127.0.0.1"
+            else "https://ipapi.co/json/"
+        )
+        response = requests.get(url, timeout=5)
+        response.raise_for_status()
+        data = response.json()
+        return render_template_string(HTML_TEMPLATE, data=data)
+
+    except requests.RequestException as e:
+        return render_template_string(
+            HTML_TEMPLATE, error="Failed to retrieve geolocation data."
+        )
+
+
+if _name_ == "_main_":
+    app.run(host="0.0.0.0", port=5000, debug=True)
